@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stacja Atmosferyczna Live — Open-Meteo API (Zadanie 7)</title>
+    <style>
+        :root {
+            --bg: #080d18;
+            --card: #11192c;
+            --card-2: #19243e;
+            --border: #283759;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-2: #f59e0b;
+            --ok: #22c55e;
+            --err: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            padding: 2rem 1rem;
+        }
+
+        .container {
+            max-width: 980px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            padding-bottom: 1.25rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        header h1 {
+            font-size: 1.7rem;
+            color: var(--accent);
+        }
+
+        header p {
+            color: var(--muted);
+            font-size: 0.9rem;
+        }
+
+        .api-badge {
+            background: rgba(34, 197, 94, 0.14);
+            border: 1px solid rgba(34, 197, 94, 0.4);
+            color: var(--ok);
+            padding: 0.35rem 0.85rem;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+
+        .search-panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .search-row {
+            display: flex;
+            gap: 0.65rem;
+            flex-wrap: wrap;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            min-width: 220px;
+            background: #080d18;
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 0.72rem 1rem;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        button {
+            background: var(--accent);
+            color: #080d18;
+            border: none;
+            padding: 0.72rem 1.35rem;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: opacity 0.15s, transform 0.1s;
+        }
+
+        button:hover { opacity: 0.9; }
+        button:active { transform: scale(0.98); }
+
+        .presets {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-top: 0.85rem;
+        }
+
+        .preset-chip {
+            background: var(--card-2);
+            color: var(--muted);
+            border: 1px solid var(--border);
+            padding: 0.35rem 0.8rem;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+
+        .preset-chip:hover {
+            color: var(--text);
+            border-color: var(--accent);
+        }
+
+        .status-msg {
+            margin-top: 0.8rem;
+            font-size: 0.9rem;
+            color: var(--muted);
+        }
+
+        .status-msg.error {
+            color: var(--err);
+            font-weight: 600;
+        }
+
+        .location-header {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.4rem;
+            margin-bottom: 1.25rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .loc-title h2 {
+            font-size: 1.5rem;
+            color: var(--text);
+        }
+
+        .loc-coords {
+            font-size: 0.88rem;
+            color: var(--muted);
+        }
+
+        .temp-hero {
+            font-size: 2.6rem;
+            font-weight: 800;
+            color: var(--accent);
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+        }
+
+        @media (max-width: 720px) {
+            .metrics-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .metric-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1.1rem;
+        }
+
+        .metric-label {
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--muted);
+        }
+
+        .metric-value {
+            font-size: 1.45rem;
+            font-weight: 700;
+            margin-top: 0.25rem;
+            color: var(--text);
+        }
+
+        .metric-sub {
+            font-size: 0.8rem;
+            color: var(--muted);
+            margin-top: 0.2rem;
+        }
+
+        .chart-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 0.8rem;
+        }
+
+        .chart-header h3 {
+            font-size: 1.05rem;
+            color: var(--text);
+        }
+
+        .legend {
+            display: flex;
+            gap: 1rem;
+            font-size: 0.82rem;
+            color: var(--muted);
+        }
+
+        .dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 0.35rem;
+        }
+
+        canvas {
+            width: 100%;
+            height: 250px;
+            background: #080d18;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            display: block;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 2rem;
+            color: var(--muted);
+            font-size: 0.85rem;
+        }
+
+        footer a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h1>Stacja Atmosferyczna Live</h1>
+            <p>Dane meteorologiczne i fizyczne pobierane w czasie rzeczywistym z publicznego API</p>
+        </div>
+        <div class="api-badge" id="apiStatus">● Open-Meteo REST API</div>
+    </header>
+
+    <div class="search-panel">
+        <form class="search-row" id="searchForm">
+            <input type="text" id="cityInput" placeholder="Wpisz nazwę miasta (np. Wrocław, Tokyo, Reykjavik)..." value="Wrocław">
+            <button type="submit">Pobierz pomiary</button>
+        </form>
+        <div class="presets">
+            <button type="button" class="preset-chip" data-city="Wrocław">Wrocław</button>
+            <button type="button" class="preset-chip" data-city="Warszawa">Warszawa</button>
+            <button type="button" class="preset-chip" data-city="Kraków">Kraków</button>
+            <button type="button" class="preset-chip" data-city="Reykjavik">Reykjavik</button>
+            <button type="button" class="preset-chip" data-city="Tokyo">Tokio</button>
+            <button type="button" class="preset-chip" data-city="Atacama">Atacama</button>
+        </div>
+        <div class="status-msg" id="statusMsg">Gotowy do pobrania danych...</div>
+    </div>
+
+    <div class="location-header">
+        <div class="loc-title">
+            <h2 id="locName">Wrocław, Polska</h2>
+            <div class="loc-coords" id="locCoords">Współrzędne: — | Strefa czasowa: —</div>
+        </div>
+        <div class="temp-hero" id="mainTemp">— °C</div>
+    </div>
+
+    <div class="metrics-grid">
+        <div class="metric-card">
+            <div class="metric-label">Ciśnienie (poziom morza)</div>
+            <div class="metric-value" id="valPressure">— hPa</div>
+            <div class="metric-sub" id="subPressure">— kPa</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-label">Wilgotność względna</div>
+            <div class="metric-value" id="valHumidity">— %</div>
+            <div class="metric-sub" id="subApparent">Odczuwalna: — °C</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-label">Prędkość wiatru</div>
+            <div class="metric-value" id="valWind">— km/h</div>
+            <div class="metric-sub" id="subWindMs">— m/s • kierunek —°</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-label">Zachmurzenie całkowite</div>
+            <div class="metric-value" id="valClouds">— %</div>
+            <div class="metric-sub">Pokrycie nieba</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-label">Promieniowanie słoneczne</div>
+            <div class="metric-value" id="valRadiation">— W/m²</div>
+            <div class="metric-sub">Irradiancja krótkofalowa</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-label">Ostatnia aktualizacja</div>
+            <div class="metric-value" id="valTime" style="font-size: 1.15rem;">—</div>
+            <div class="metric-sub">Czas lokalny stacji</div>
+        </div>
+    </div>
+
+    <div class="chart-card">
+        <div class="chart-header">
+            <h3>Przebieg dobowy (24h): Temperatura [°C] oraz Ciśnienie [hPa]</h3>
+            <div class="legend">
+                <span><i class="dot" style="background: var(--accent);"></i>Temperatura [°C]</span>
+                <span><i class="dot" style="background: var(--accent-2);"></i>Ciśnienie [hPa]</span>
+            </div>
+        </div>
+        <canvas id="forecastCanvas" width="920" height="250"></canvas>
+    </div>
+
+    <footer>
+        Źródło danych: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo Weather &amp; Geocoding API</a> • Zadanie 7
+    </footer>
+</div>
+
+<script>
+    const searchForm = document.getElementById('searchForm');
+    const cityInput = document.getElementById('cityInput');
+    const statusMsg = document.getElementById('statusMsg');
+    const canvas = document.getElementById('forecastCanvas');
+    const ctx = canvas.getContext('2d');
+
+    async function fetchWeatherForCity(cityQuery) {
+        const trimmed = cityQuery.trim();
+        if (!trimmed) return;
+
+        statusMsg.className = 'status-msg';
+        statusMsg.textContent = `Wyszukiwanie lokalizacji „${trimmed}” w Geocoding API...`;
+
+        try {
+            // 1. Geokodowanie nazwy miasta na współrzędne (lat, lon)
+            const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(trimmed)}&count=1&language=pl&format=json`;
+            const geoRes = await fetch(geoUrl);
+            if (!geoRes.ok) throw new Error(`Błąd HTTP Geocoding API: ${geoRes.status}`);
+            const geoData = await geoRes.json();
+
+            if (!geoData.results || geoData.results.length === 0) {
+                statusMsg.className = 'status-msg error';
+                statusMsg.textContent = `Nie znaleziono miejscowości „${trimmed}”. Spróbuj wpisać inną nazwę.`;
+                return;
+            }
+
+            const place = geoData.results[0];
+            const { latitude, longitude, name, country, elevation, timezone } = place;
+
+            statusMsg.textContent = `Pobieranie telemetrii atmosferycznej dla: ${name} (${latitude.toFixed(2)}°N, ${longitude.toFixed(2)}°E)...`;
+
+            // 2. Pobranie aktualnych pomiarów i prognozy godzinowej z Open-Meteo Forecast API
+            const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}`
+                + `&current=temperature_2m,relative_humidity_2m,apparent_temperature,pressure_msl,cloud_cover,wind_speed_10m,wind_direction_10m,shortwave_radiation`
+                + `&hourly=temperature_2m,pressure_msl&forecast_days=2&timezone=auto`;
+
+            const wRes = await fetch(weatherUrl);
+            if (!wRes.ok) throw new Error(`Błąd HTTP Weather API: ${wRes.status}`);
+            const wData = await wRes.json();
+
+            renderData(place, wData);
+            statusMsg.textContent = `Pobrano aktualne dane z Open-Meteo API (${new Date().toLocaleTimeString('pl-PL')}).`;
+        } catch (err) {
+            statusMsg.className = 'status-msg error';
+            statusMsg.textContent = `Błąd połączenia z API: ${err.message}`;
+        }
+    }
+
+    function renderData(place, data) {
+        const cur = data.current;
+
+        document.getElementById('locName').textContent = `${place.name}${place.country ? ', ' + place.country : ''}`;
+        document.getElementById('locCoords').textContent =
+            `Współrzędne: ${place.latitude.toFixed(3)}°, ${place.longitude.toFixed(3)}° • Wysokość: ${place.elevation ?? '—'} m n.p.m. • Strefa: ${data.timezone}`;
+
+        document.getElementById('mainTemp').textContent = `${cur.temperature_2m.toFixed(1)} °C`;
+        document.getElementById('valPressure').textContent = `${cur.pressure_msl.toFixed(1)} hPa`;
+        document.getElementById('subPressure').textContent = `${(cur.pressure_msl / 10).toFixed(2)} kPa`;
+
+        document.getElementById('valHumidity').textContent = `${cur.relative_humidity_2m} %`;
+        document.getElementById('subApparent').textContent = `Odczuwalna: ${cur.apparent_temperature.toFixed(1)} °C`;
+
+        const windMs = (cur.wind_speed_10m / 3.6).toFixed(1);
+        document.getElementById('valWind').textContent = `${cur.wind_speed_10m.toFixed(1)} km/h`;
+        document.getElementById('subWindMs').textContent = `${windMs} m/s • azymut ${cur.wind_direction_10m}°`;
+
+        document.getElementById('valClouds').textContent = `${cur.cloud_cover} %`;
+        document.getElementById('valRadiation').textContent = `${cur.shortwave_radiation.toFixed(0)} W/m²`;
+        document.getElementById('valTime').textContent = cur.time.replace('T', ' ');
+
+        // Znajdź indeks bieżącej godziny i weź kolejne 24 godziny
+        const startIdx = Math.max(0, data.hourly.time.findIndex(t => t >= cur.time));
+        const times = data.hourly.time.slice(startIdx, startIdx + 24);
+        const temps = data.hourly.temperature_2m.slice(startIdx, startIdx + 24);
+        const pressures = data.hourly.pressure_msl.slice(startIdx, startIdx + 24);
+
+        drawChart(times, temps, pressures);
+    }
+
+    function drawChart(times, temps, pressures) {
+        const W = canvas.width;
+        const H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+
+        if (!temps.length) return;
+
+        const padL = 52, padR = 58, padT = 24, padB = 32;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+
+        const tMin = Math.floor(Math.min(...temps) - 1);
+        const tMax = Math.ceil(Math.max(...temps) + 1);
+        const pMin = Math.floor(Math.min(...pressures) - 2);
+        const pMax = Math.ceil(Math.max(...pressures) + 2);
+
+        // Siatka pozioma
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1;
+        ctx.font = '11px Segoe UI, sans-serif';
+
+        for (let i = 0; i <= 4; i++) {
+            const y = padT + (i / 4) * plotH;
+            ctx.beginPath();
+            ctx.moveTo(padL, y);
+            ctx.lineTo(W - padR, y);
+            ctx.stroke();
+
+            const tVal = tMax - (i / 4) * (tMax - tMin);
+            const pVal = pMax - (i / 4) * (pMax - pMin);
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillText(`${tVal.toFixed(0)}°C`, 8, y + 4);
+
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillText(`${pVal.toFixed(0)} hPa`, W - padR + 6, y + 4);
+        }
+
+        // Etykiety godzin
+        ctx.fillStyle = '#64748b';
+        times.forEach((iso, idx) => {
+            if (idx % 3 === 0) {
+                const x = padL + (idx / (times.length - 1)) * plotW;
+                const hour = iso.split('T')[1];
+                ctx.fillText(hour, x - 14, H - 10);
+            }
+        });
+
+        // Linia ciśnienia (pomarańczowa)
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        pressures.forEach((p, idx) => {
+            const x = padL + (idx / (pressures.length - 1)) * plotW;
+            const y = padT + ((pMax - p) / Math.max(pMax - pMin, 1)) * plotH;
+            if (idx === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // Linia temperatury (niebieska)
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        temps.forEach((t, idx) => {
+            const x = padL + (idx / (temps.length - 1)) * plotW;
+            const y = padT + ((tMax - t) / Math.max(tMax - tMin, 1)) * plotH;
+            if (idx === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+    }
+
+    searchForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        fetchWeatherForCity(cityInput.value);
+    });
+
+    document.querySelectorAll('.preset-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+            cityInput.value = btn.dataset.city;
+            fetchWeatherForCity(btn.dataset.city);
+        });
+    });
+
+    // Domyślne pobranie dla Wrocławia po załadowaniu
+    fetchWeatherForCity('Wrocław');
+</script>
+
+</body>
+</html>
